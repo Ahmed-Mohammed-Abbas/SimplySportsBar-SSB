@@ -1,0 +1,17 @@
+__init__.py
+plugin.py
+plugin.png
+splash.jpg
+ssb_config.py
+ssb_data.py
+ssb_draw.py
+ssb_fx.py
+ssb_layout.py
+ssb_leagues.py
+ssb_id.py
+ssb_names.py
+ssb_players.py
+ssb_share.py
+ssb_text.py
+ssb_timeline.py
+ssb_update.py
