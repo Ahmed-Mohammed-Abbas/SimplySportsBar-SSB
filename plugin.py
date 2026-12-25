@@ -106,6 +106,44 @@ def desktop_size():
         return 1920, 1080
 
 
+def graphics_info():
+    """OpenATV 8.1+: {"hardware_accelerated": 1, ...} when the GLES renderer draws the OSD;
+    {} on images without getGraphicsInfo()."""
+    try:
+        import enigma
+        info = enigma.getGraphicsInfo()
+        return dict(info) if info else {}
+    except Exception:
+        return {}
+
+
+def gles():
+    return bool(graphics_info().get("hardware_accelerated"))
+
+
+def no_window_animation(dlg):
+    """The bar and its animation lane appear and step aside all the time (channel banner,
+    menus, zapping). OpenATV 8.1's GLES renderer would slide or fade the window each time,
+    and a window animation holds the screen until it ends: turn it off for these windows.
+    Menus and settings keep the image's animations. No effect on other images."""
+    try:
+        fn = getattr(dlg, "setAnimationMode", None)
+        if fn is not None:
+            fn(0)
+        elif getattr(dlg, "instance", None) is not None and hasattr(dlg.instance, "setAnimationMode"):
+            dlg.instance.setAnimationMode(0)
+    except Exception:
+        pass
+
+
+def plugin_icon(width=None):
+    """The plugin list stretches the icon to its 5:2 slot: 150x60 on 1080p (and 720p),
+    200x80 on WQHD and larger."""
+    if width is None:
+        width = desktop_size()[0]
+    return "plugin_wqhd.png" if width > 1920 else "plugin.png"
+
+
 _FONT_ALIASES = {}
 
 
@@ -975,6 +1013,7 @@ class FxDirector(object):
         except Exception as ex:
             log("animation dialog: %s" % ex)
             return self.next()
+        no_window_animation(dlg)
         self.dialog, self.anim, self.cur = dlg, a, e
         self.frame = None
         dlg.show()
@@ -1246,6 +1285,7 @@ class Controller(object):
             safe.update(layout="compact", shape="round", font="skin", logo_plate="none")
             layout = LAY.build_layout(safe, dw, dh, font="Regular")
             dlg = self.session.instantiateDialog(SSBBar, layout)
+        no_window_animation(dlg)
         self.layout = layout
         self.dialog = dlg
         self.visible = False
@@ -1809,17 +1849,32 @@ class Controller(object):
 # ---------------------------------------------------------------------------
 # settings
 # ---------------------------------------------------------------------------
-def _scaled(xml):
-    dw, dh = desktop_size()
+def _scaled(xml, desktop=None):
+    """A skin designed for 1920x1080, scaled to the receiver's desktop (720p, WQHD 2560x1440,
+    UHD). A list keeps room for all its rows: at WQHD (x1.333) a 50 px row becomes 67 px
+    while 8 rows (400 px) would only become 533 px, hiding the last row."""
+    dw, dh = desktop or desktop_size()
     if (dw, dh) == (1920, 1080):
         return xml
     sx, sy = dw / 1920.0, dh / 1080.0
 
-    def pos(m):
-        return '%s="%d,%d"' % (m.group(1), int(round(int(m.group(2)) * sx)), int(round(int(m.group(3)) * sy)))
-    xml = re.sub(r'(position|size)="(\d+),(\d+)"', pos, xml)
-    xml = re.sub(r'font="([^;"]+);(\d+)"', lambda m: 'font="%s;%d"' % (m.group(1), max(10, int(round(int(m.group(2)) * sy)))), xml)
-    return re.sub(r'itemHeight="(\d+)"', lambda m: 'itemHeight="%d"' % int(round(int(m.group(1)) * sy)), xml)
+    def tag(m):
+        el = m.group(0)
+        ih = re.search(r'itemHeight="(\d+)"', el)
+        size = re.search(r'size="(\d+),(\d+)"', el)
+        el = re.sub(r'(position|size)="(\d+),(\d+)"', lambda p: '%s="%d,%d"' % (
+            p.group(1), int(round(int(p.group(2)) * sx)), int(round(int(p.group(3)) * sy))), el)
+        el = re.sub(r'font="([^;"]+);(\d+)"', lambda f: 'font="%s;%d"' % (
+            f.group(1), max(10, int(round(int(f.group(2)) * sy)))), el)
+        if ih:
+            n_ih = max(1, int(round(int(ih.group(1)) * sy)))
+            el = re.sub(r'itemHeight="\d+"', 'itemHeight="%d"' % n_ih, el)
+            if size and int(ih.group(1)) and int(size.group(2)) % int(ih.group(1)) == 0:
+                rows = int(size.group(2)) // int(ih.group(1))
+                el = re.sub(r'size="(\d+),(\d+)"', lambda p: 'size="%s,%d"' % (
+                    p.group(1), max(int(p.group(2)), rows * n_ih)), el)
+        return el
+    return re.sub(r'<[^>]+>', tag, xml)
 
 
 def _panel_x(ctrl, w):
@@ -2621,6 +2676,13 @@ def sessionstart(reason, session=None, **kwargs):
     if reason != 0 or session is None:
         return
     _AUTOSTART["session"] = session
+    try:
+        dw, dh = desktop_size()
+        info = graphics_info()
+        log("screen %dx%d, %s" % (dw, dh, "GLES renderer (hardware accelerated)" if info.get("hardware_accelerated")
+                                  else "framebuffer renderer"))
+    except Exception:
+        pass
     if cfg.autostart.value:
         t = make_timer(_autostart_fire)
         _AUTOSTART["timer"] = t
@@ -2631,7 +2693,7 @@ def Plugins(**kwargs):
     desc = "Live scores bar over TV, with goal animations  -  by reali22"
     return [
         PluginDescriptor(name="SimplySportsBar", description=desc, where=PluginDescriptor.WHERE_PLUGINMENU,
-                         icon="plugin.png", fnc=main),
+                         icon=plugin_icon(), fnc=main),
         PluginDescriptor(name="SimplySportsBar", description=desc, where=PluginDescriptor.WHERE_EXTENSIONSMENU,
                          fnc=main),
         PluginDescriptor(where=PluginDescriptor.WHERE_SESSIONSTART, fnc=sessionstart),

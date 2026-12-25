@@ -1,7 +1,7 @@
 # SimplySportsBar (SSB), by reali22
 
 Live, upcoming and finished scores in a small bar over live TV on Enigma2
-receivers (OpenATV, OpenPLi and others), with football animations beside
+receivers (OpenATV, including 8.1 with GLES and WQHD, OpenPLi and others), with football animations beside
 the bar: goals with real finishes and celebrations, VAR checks, red cards
 and the referee's whistles. Derived from the SimplySports mini bars.
 
@@ -45,7 +45,7 @@ The plugin's files live at the top of this repository, like SimplySports:
 
 | File | What it is |
 | --- | --- |
-| `version.txt` | The version on its first line (for example `1.3.1`). The bar compares it with its own. |
+| `version.txt` | The version on its first line (for example `1.3.2`). The bar compares it with its own. |
 | `files.txt` | The plugin files, one per line. An update downloads exactly these. |
 | `installer.sh` | The one-line installer above. |
 | `plugin.py`, `ssb_*.py`, `__init__.py`, `plugin.png`, `splash.jpg` | The plugin itself. |

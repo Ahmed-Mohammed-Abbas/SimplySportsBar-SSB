@@ -1,6 +1,7 @@
 __init__.py
 plugin.py
 plugin.png
+plugin_wqhd.png
 splash.jpg
 ssb_config.py
 ssb_data.py
