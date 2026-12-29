@@ -23,6 +23,16 @@ for f in $FILES; do
     fi
 done
 mkdir -p "$DEST" && cp -f "$TMP"/* "$DEST"/ && rm -rf "$TMP"
+# DreamOS (Dreambox One, Two, DM900, DM920 ...): parts of Python 2.7 that may not be installed yet
+DREAMOS=""
+if command -v dpkg >/dev/null 2>&1 && ! command -v opkg >/dev/null 2>&1; then
+    DREAMOS=1
+    if ! python -c "import calendar, json, random, ssl, threading, uuid, zlib" 2>/dev/null; then
+        apt-get update
+        apt-get -y install python-datetime python-io python-json python-math python-netclient python-threading python-zlib
+    fi
+fi
 VER=$(wget -q --no-check-certificate -O - "$RAW/version.txt" | head -n 1 | tr -d '\r')
 echo "SimplySportsBar $VER installed. Restart the GUI to use it."
+[ -n "$DREAMOS" ] && echo "On DreamOS:  systemctl restart enigma2"
 exit 0

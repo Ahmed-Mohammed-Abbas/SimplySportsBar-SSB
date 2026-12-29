@@ -9,9 +9,11 @@ from __future__ import absolute_import, division, print_function
 import time
 
 try:
-    from .ssb_layout import fit_text, text_width
+    from . import ssb_layout as LAY
+    from .ssb_layout import text_width
 except (ImportError, ValueError):
-    from ssb_layout import fit_text, text_width
+    import ssb_layout as LAY
+    from ssb_layout import text_width
 
 WEEKDAYS_EN = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 WEEKDAYS_AR = [u"الاثنين", u"الثلاثاء", u"الأربعاء", u"الخميس", u"الجمعة", u"السبت", u"الأحد"]
@@ -79,6 +81,13 @@ def team_candidates(side, lang, mode):
     return out
 
 
+FITS = LAY.fits          # does a text fit? (text, width, px); on DreamOS plugin.py puts a test with the real font here
+
+
+def fit_text(candidates, width, px):
+    return LAY.fit_text(candidates, width, px, FITS)
+
+
 def pair_names(h, a, lang, mode, width, px):
     """Home and away names at the same length (both full, both medium or both short)."""
     if mode != "auto":
@@ -86,7 +95,7 @@ def pair_names(h, a, lang, mode, width, px):
                 fit_text(team_candidates(a, lang, mode), width, px))
     hl, al = team_levels(h, lang), team_levels(a, lang)
     for i in range(3):
-        if text_width(hl[i], px) <= width and text_width(al[i], px) <= width:
+        if FITS(hl[i], width, px) and FITS(al[i], width, px):
             return hl[i], al[i]
     return fit_text([hl[2]], width, px), fit_text([al[2]], width, px)
 

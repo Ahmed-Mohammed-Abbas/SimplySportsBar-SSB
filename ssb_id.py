@@ -135,6 +135,8 @@ def http_post(url, payload, form=False, method=None, timeout=10):
     """POST JSON (or a form) and return the JSON reply. method: sent as
     X-HTTP-Method-Override (Firebase PATCH through a plain POST, as SimplySports does)."""
     data = urlencode(payload) if form else json.dumps(payload)
+    if not isinstance(url, str):
+        url = url.encode("utf-8")        # Python 2: SimplySports 7.8 (DreamOS) hands out unicode text
     req = Request(url, data=data.encode("utf-8"))
     req.add_header("Content-Type", "application/x-www-form-urlencoded" if form else "application/json")
     if method:

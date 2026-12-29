@@ -20,6 +20,7 @@ from __future__ import absolute_import, division, print_function
 
 import os
 import re
+import sys
 import time
 import hashlib
 import threading
@@ -65,6 +66,18 @@ from . import ssb_update as UPD
 from . import ssb_timeline as TL
 from . import ssb_share as SHARE
 from . import ssb_id as ID
+
+DREAM = None         # DreamOS (Dreambox One, Two, DM900, DM920 ...): the module that adapts the bar to it
+if sys.version_info[0] == 2:
+    try:
+        from . import ssb_dream as DREAM
+    except ImportError as err:
+        if str(err) != "not DreamOS":
+            print("[SimplySportsBar] ssb_dream: %s" % err)
+if DREAM is not None:
+    from .ssb_dream import (eTimer, Screen, MessageBox, ActionMap, Label, Pixmap, MenuList,   # noqa: F811
+                            ConfigListScreen, LoadPixmap)
+    TXT.FITS = lambda text, width, px: DREAM.fits(text, width, px, getattr(getattr(CTRL, "layout", None), "font", "Regular"))
 
 PLUGIN_DIR = os.path.dirname(os.path.abspath(__file__))
 SPLASH = os.path.join(PLUGIN_DIR, "splash.jpg")
@@ -125,15 +138,28 @@ def no_window_animation(dlg):
     """The bar and its animation lane appear and step aside all the time (channel banner,
     menus, zapping). OpenATV 8.1's GLES renderer would slide or fade the window each time,
     and a window animation holds the screen until it ends: turn it off for these windows.
-    Menus and settings keep the image's animations. No effect on other images."""
+    DreamOS fades windows in and out: neverAnimate() stops that. Menus and settings keep
+    the image's animations. No effect on other images."""
     try:
+        never = getattr(dlg, "neverAnimate", None)         # DreamOS
         fn = getattr(dlg, "setAnimationMode", None)
-        if fn is not None:
+        if never is not None:
+            never()
+        elif fn is not None:
             fn(0)
         elif getattr(dlg, "instance", None) is not None and hasattr(dlg.instance, "setAnimationMode"):
             dlg.instance.setAnimationMode(0)
     except Exception:
         pass
+
+
+def popup(session, text, kind, timeout, ident):
+    """A message while TV is on (Enigma2's notifications)."""
+    if DREAM is not None:
+        L = CTRL.layout if CTRL is not None else None
+        return DREAM.popup(session, text, kind, timeout, ident, (L.x, L.y, L.w, L.h) if L is not None else None)
+    from Tools import Notifications
+    Notifications.AddPopup(text, kind, timeout, ident)
 
 
 def plugin_icon(width=None):
@@ -181,7 +207,7 @@ def load_pix(path, size=None):
         _PIX[key] = v
         return v[0]
     ptr, keep = None, None
-    if size:
+    if size and DREAM is None:            # DreamOS: the widget scales the logo (scale="1")
         try:
             from enigma import ePicLoad
             sc = ePicLoad()
@@ -746,9 +772,8 @@ class Updater(object):
         elif v != self.notified:
             self.notified = v
             try:
-                from Tools import Notifications
-                Notifications.AddPopup(C.native(C._("SimplySportsBar %s is available. Open the bar settings to update.") % v),
-                                       MessageBox.TYPE_INFO, 8, "SimplySportsBarUpdate")
+                popup(self.ctrl.session, C.native(C._("SimplySportsBar %s is available. Open the bar settings to update.") % v),
+                      MessageBox.TYPE_INFO, 8, "SimplySportsBarUpdate")
             except Exception as e:
                 log("update notice: %s" % e)
 
@@ -784,6 +809,7 @@ class SSBFx(Screen):
         Screen.__init__(self, session)
         a = anim
         tx, ty, tw, th = [int(v) for v in a.text_rect]
+        tx, tw = tx - th // 5, tw + 2 * (th // 5)          # the plate has room there; a wide font needs it
         self.skin = (
             '<screen name="SimplySportsBarFx" position="%d,%d" size="%d,%d" flags="wfNoBorder" '
             'backgroundColor="#ff000000">'
@@ -1010,6 +1036,8 @@ class FxDirector(object):
         c.hold_until = max(c.hold_until, time.time() + len(a.frames) / float(a.fps) + 1.5)
         try:
             dlg = c.session.instantiateDialog(SSBFx, a, c.layout.font)
+            if not isinstance(dlg, SSBFx):       # DreamOS: the screen could not be created
+                raise RuntimeError("no window")
         except Exception as ex:
             log("animation dialog: %s" % ex)
             return self.next()
@@ -1160,9 +1188,8 @@ class Controller(object):
         cfg.tip_shown.save()
         configfile.save()
         try:
-            from Tools import Notifications
-            Notifications.AddPopup(T("Tip: press MENU while the bar is on screen for Simple settings and more."),
-                                   MessageBox.TYPE_INFO, 10, "SimplySportsBarTip")
+            popup(self.session, T("Tip: press MENU while the bar is on screen for Simple settings and more."),
+                  MessageBox.TYPE_INFO, 10, "SimplySportsBarTip")
         except Exception as e:
             log("tip: %s" % e)
 
@@ -1259,6 +1286,12 @@ class Controller(object):
                 log("deleteDialog: %s" % e)
         reactor.callLater(0.3, _delete)
 
+    def _bar_window(self, layout):
+        dlg = self.session.instantiateDialog(SSBBar, layout)
+        if not isinstance(dlg, SSBBar):      # DreamOS: the window could not be created (see the log)
+            raise RuntimeError("no window")
+        return dlg
+
     def rebuild(self):
         """(Re)create the bar dialog from the current options."""
         self.rebuild_timer.stop()
@@ -1278,13 +1311,13 @@ class Controller(object):
         self.fx.reset()
         old = self.dialog
         try:
-            dlg = self.session.instantiateDialog(SSBBar, layout)
+            dlg = self._bar_window(layout)
         except Exception as e:
             log("bar skin failed (%s); using the default look" % e)
             safe = dict(self.opts)
             safe.update(layout="compact", shape="round", font="skin", logo_plate="none")
             layout = LAY.build_layout(safe, dw, dh, font="Regular")
-            dlg = self.session.instantiateDialog(SSBBar, layout)
+            dlg = self._bar_window(layout)
         no_window_animation(dlg)
         self.layout = layout
         self.dialog = dlg
@@ -1724,6 +1757,9 @@ class Controller(object):
         self.all = merged
         events, self.prev_state = DATA.detect_events(self.prev_state, merged)
         goals = [(e["mid"], e["side"]) for e in events if e["kind"] == "goal"]
+        for e in events:
+            if e["kind"] == "var":
+                self.goals.pop(e["mid"], None)        # taken back: the badge must not go on saying GOAL
         sel = DATA.select_matches(merged, self.opts, now, DATA.simplysports_favourites())
         self.matches = sel
         chars = LAY.score_chars(sel)
@@ -1915,14 +1951,16 @@ def _panel_y(ctrl):
     return 40, 1000
 
 
-def _buttons(y):
+def _buttons(y, count=4, step=205):
+    """The colour buttons at the bottom of a panel: the first `count` of red, green, yellow, blue."""
     out = []
     for i, (name, col) in enumerate((("ssb_red", "#00E53935"), ("ssb_green", "#002E7D32"),
-                                     ("ssb_yellow", "#00F2B530"), ("ssb_blue", "#001E63D0"))):
-        x = 20 + i * 205
+                                     ("ssb_yellow", "#00F2B530"), ("ssb_blue", "#001E63D0"))[:count]):
+        x = 20 + i * step
         out.append('<eLabel position="%d,%d" size="6,34" backgroundColor="%s" zPosition="2" />' % (x, y, col))
-        out.append('<widget name="%s" position="%d,%d" size="190,34" font="Regular;24" foregroundColor="#00FFFFFF" '
-                   'backgroundColor="#0C111827" transparent="1" halign="left" valign="center" zPosition="2" />' % (name, x + 14, y))
+        out.append('<widget name="%s" position="%d,%d" size="%d,34" font="Regular;24" foregroundColor="#00FFFFFF" '
+                   'backgroundColor="#0C111827" transparent="1" halign="left" valign="center" zPosition="2" />'
+                   % (name, x + 14, y, step - 15))
     return "".join(out)
 
 
@@ -2571,7 +2609,7 @@ class SSBLeagues(Screen):
             'backgroundColor="#0C111827" transparent="1" halign="left" valign="center" />'
             '<widget name="ssb_list" position="20,74" size="%d,780" itemHeight="44" font="Regular;27" '
             'scrollbarMode="showOnDemand" backgroundColor="#0C111827" transparent="1" />'
-            '%s</screen>' % (_panel_x(ctrl, W), W, H, W, W - 40, W - 40, _buttons(886)))
+            '%s</screen>' % (_panel_x(ctrl, W), W, H, W, W - 40, W - 40, _buttons(886, 3, 285)))
         self.skinName = "SimplySportsBarLeagues"
         self.cat = DATA.bar_catalog()
         current = [s for s in cfg.leagues.value.split(",") if s]
@@ -2586,7 +2624,6 @@ class SSBLeagues(Screen):
         self["ssb_red"] = Label(T("Cancel"))
         self["ssb_green"] = Label(T("Save"))
         self["ssb_yellow"] = Label(T("Use SimplySports"))
-        self["ssb_blue"] = Label("")
         self["actions"] = ActionMap(["OkCancelActions", "ColorActions"], {
             "ok": self._toggle, "cancel": self._cancel, "red": self._cancel, "green": self._save,
             "yellow": self._use_ss,
@@ -2679,7 +2716,8 @@ def sessionstart(reason, session=None, **kwargs):
     try:
         dw, dh = desktop_size()
         info = graphics_info()
-        log("screen %dx%d, %s" % (dw, dh, "GLES renderer (hardware accelerated)" if info.get("hardware_accelerated")
+        log("screen %dx%d, %s" % (dw, dh, "DreamOS, enigma2 %s" % DREAM.version() if DREAM is not None else
+                                  "GLES renderer (hardware accelerated)" if info.get("hardware_accelerated")
                                   else "framebuffer renderer"))
     except Exception:
         pass

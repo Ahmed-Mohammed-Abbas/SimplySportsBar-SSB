@@ -130,16 +130,20 @@ def text_width(text, px):
     return w * px * 1.04
 
 
-def fit_text(candidates, width, px):
+def fits(text, width, px):
+    return text_width(text, px) <= width
+
+
+def fit_text(candidates, width, px, fits=fits):
     """First candidate that fits `width`, else the last one shortened with an ellipsis."""
     cands = [c for c in candidates if c]
     if not cands:
         return u""
     for c in cands:
-        if text_width(c, px) <= width:
+        if fits(c, width, px):
             return c
     c = cands[-1]
-    while len(c) > 1 and text_width(c + u"…", px) > width:
+    while len(c) > 1 and not fits(c + u"…", width, px):
         c = c[:-1]
     return c.rstrip() + u"…" if c != cands[-1] else c
 
@@ -433,12 +437,14 @@ def _scoreboard(B, i, X, Wd, H, o, k, M, cache):
     lsz = _r(bh * 0.72) if o["show_logos"] else 0
     ins = _r(bh * 0.14)
     rc = _r(bh * 0.24) if o["show_cards"] else 0
+    name_px = min(_r(bh * 0.50 * k), _r(bh * 0.74))
+    min_name = max(_r(H * 0.75), _r(text_width(u"MUN", name_px) * 1.06))       # room for the three-letter names
 
     def room():
         return (Wd - (2 * p + (llogo + g if llogo else 0) + sbw + 2 * gap + g + tw)) // 2
 
     def blk_min():
-        return 2 * ins + (lsz + ins if lsz else 0) + (rc + 2 if rc else 0) + _r(H * 0.75)
+        return 2 * ins + (lsz + ins if lsz else 0) + (rc + 2 if rc else 0) + min_name
 
     if room() < blk_min() and llogo:
         llogo = 0
@@ -458,7 +464,6 @@ def _scoreboard(B, i, X, Wd, H, o, k, M, cache):
         L["llogo"], L["llogo_px"] = S + "llogo", llogo
         x += llogo + g
     by = (H - bh) // 2
-    name_px = min(_r(bh * 0.50 * k), _r(bh * 0.74))
     rch = _r(rc * 1.38)
     # home block: [logo | name | card]
     B.pix(S + "hblock", x, by, blk_w, bh, z=1, scale=False)

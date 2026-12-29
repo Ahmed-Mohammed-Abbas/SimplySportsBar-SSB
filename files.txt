@@ -6,6 +6,7 @@ splash.jpg
 ssb_config.py
 ssb_data.py
 ssb_draw.py
+ssb_dream.py
 ssb_fx.py
 ssb_layout.py
 ssb_leagues.py

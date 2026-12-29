@@ -1,9 +1,18 @@
 # SimplySportsBar (SSB), by reali22
 
-Live, upcoming and finished scores in a small bar over live TV on Enigma2
-receivers (OpenATV, including 8.1 with GLES and WQHD, OpenPLi and others), with football animations beside
-the bar: goals with real finishes and celebrations, VAR checks, red cards
-and the referee's whistles. Derived from the SimplySports mini bars.
+Live, upcoming and finished scores in a small bar over live TV, with
+football animations beside the bar: goals with real finishes and
+celebrations, VAR checks, red cards and the referee's whistles. Derived
+from the SimplySports mini bars.
+
+**One version for both systems:**
+
+| System | Images and receivers | Package |
+| --- | --- | --- |
+| **Enigma2 (E2)** | OpenATV (including 8.1 with GLES and WQHD), OpenPLi and similar images | `.ipk` |
+| **DreamOS (DMOS)** | Dreambox One, Two, DM900, DM920 and similar | `.deb` |
+
+A Dreambox that runs OpenATV or OpenPLi instead of DreamOS takes the `.ipk`.
 
 * **Simple settings** for everyone (look, appearance, accent colour, size,
   position, which matches) and **Advanced settings** for every detail.
@@ -17,20 +26,65 @@ and the referee's whistles. Derived from the SimplySports mini bars.
 
 ## Install
 
-On the receiver (telnet or SSH):
+### One command, for both systems
+
+On the receiver (telnet or SSH). It finds out by itself whether the
+receiver runs Enigma2 or DreamOS:
 
 ```sh
 wget -q --no-check-certificate https://raw.githubusercontent.com/Ahmed-Mohammed-Abbas/SimplySportsBar-SSB/main/installer.sh -O - | /bin/sh
 ```
 
-Then restart the GUI. You can also install the `.ipk` from the Releases
-page: copy it to `/tmp` and run `opkg install /tmp/<file>.ipk`.
+Then restart the GUI (on DreamOS: `systemctl restart enigma2`).
+
+### Or a package
+
+Download it from the
+[latest release](https://github.com/Ahmed-Mohammed-Abbas/SimplySportsBar-SSB/releases/latest)
+and copy it to `/tmp` on the receiver.
+
+**Enigma2 (E2)**
+
+```sh
+opkg install /tmp/enigma2-plugin-extensions-simplysportsbar_*_all.ipk
+```
+
+Then restart the GUI.
+
+**DreamOS (DMOS)**
+
+```sh
+dpkg -i /tmp/enigma2-plugin-extensions-simplysportsbar_*_all.deb
+systemctl restart enigma2
+```
+
+If `dpkg` names missing packages, run this before the restart:
+
+```sh
+apt-get update && apt-get -f -y install
+```
 
 ## Update
 
 The bar checks this repository once a day and shows a short notice when a
-new version is out. Install it from **MENU > Advanced settings > Updates >
-Check for updates**; the bar offers to restart the GUI when it is done.
+new version is out, on both systems. Install it from **MENU > Advanced
+settings > Updates > Check for updates**; the bar offers to restart the GUI
+when it is done.
+
+## New in 1.4.0
+
+* **DreamOS**: the bar, its menus, settings, animations and updates now run
+  on Dreambox receivers with DreamOS too, in English and Arabic.
+* For every image: three-letter team names are no longer cut in the
+  scoreboard look with four matches, the GOAL badge goes away when VAR takes
+  the goal back, and all button texts fit.
+
+DreamOS support is new. If something looks wrong on your Dreambox, please
+open an issue with the model, the image and the output of:
+
+```sh
+journalctl -u enigma2 | grep -A20 SimplySportsBar
+```
 
 ## Privacy
 
@@ -41,14 +95,15 @@ version, the dates, and whether SimplySports is installed. Turn it off with
 
 ## Publishing a new version (for the maintainer)
 
-The plugin's files live at the top of this repository, like SimplySports:
+The plugin's files live at the top of this repository, like SimplySports.
+Both systems use the same files:
 
 | File | What it is |
 | --- | --- |
-| `version.txt` | The version on its first line (for example `1.3.2`). The bar compares it with its own. |
+| `version.txt` | The version on its first line (for example `1.4.0`). The bar compares it with its own. |
 | `files.txt` | The plugin files, one per line. An update downloads exactly these. |
 | `installer.sh` | The one-line installer above. |
-| `plugin.py`, `ssb_*.py`, `__init__.py`, `plugin.png`, `splash.jpg` | The plugin itself. |
+| `plugin.py`, `ssb_*.py`, `__init__.py`, `plugin.png`, `plugin_wqhd.png`, `splash.jpg` | The plugin itself. `ssb_dream.py` is read on DreamOS only. |
 
 To publish a new version:
 
@@ -58,7 +113,8 @@ To publish a new version:
 2. On GitHub, open the repository, choose **Add file > Upload files**, drop
    in every file from the `github` folder and commit them together. (If you
    upload in several steps, upload `version.txt` last.)
-3. Optionally attach the `.ipk` to a new release on the **Releases** page.
+3. Attach the `.ipk` (Enigma2) and the `.deb` (DreamOS) to a new release on
+   the **Releases** page.
 
 Receivers see the new version within a day (or at once with *Check for
 updates*). GitHub's raw-file cache can take a few minutes to catch up after

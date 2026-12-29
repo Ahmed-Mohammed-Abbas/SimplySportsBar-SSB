@@ -19,7 +19,7 @@ except (ImportError, ValueError):
     from ssb_leagues import STARTER_LEAGUE_SLUGS
 
 PY2 = sys.version_info[0] == 2
-VERSION = "1.3.2"
+VERSION = "1.4.0"
 AUTHOR = "reali22"
 REPO = "Ahmed-Mohammed-Abbas/SimplySportsBar-SSB"
 BRANCH = "main"
@@ -578,7 +578,7 @@ def _secs(values):
     return lambda: [("%d" % v, native(_("%d seconds") % v)) for v in values]
 
 
-cfg.language = ConfigSelection(choices=[("auto", "Automatic"), ("en", "English"), ("ar", u"العربية")], default="auto")
+cfg.language = ConfigSelection(choices=[("auto", "Automatic"), ("en", "English"), ("ar", native(u"العربية"))], default="auto")
 
 
 def resolve_lang(value=None, ss_path=None):
