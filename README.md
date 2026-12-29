@@ -39,14 +39,17 @@ Then restart the GUI (on DreamOS: `systemctl restart enigma2`).
 
 ### Or a package
 
-Download it from the
-[latest release](https://github.com/Ahmed-Mohammed-Abbas/SimplySportsBar-SSB/releases/latest)
-and copy it to `/tmp` on the receiver.
+| System | Download |
+| --- | --- |
+| **Enigma2 (E2)** | [enigma2-plugin-extensions-simplysportsbar_1.4.0_all.ipk](https://github.com/Ahmed-Mohammed-Abbas/SimplySportsBar-SSB/raw/main/packages/enigma2-plugin-extensions-simplysportsbar_1.4.0_all.ipk) |
+| **DreamOS (DMOS)** | [enigma2-plugin-extensions-simplysportsbar_1.4.0_all.deb](https://github.com/Ahmed-Mohammed-Abbas/SimplySportsBar-SSB/raw/main/packages/enigma2-plugin-extensions-simplysportsbar_1.4.0_all.deb) |
+
+Copy it to `/tmp` on the receiver.
 
 **Enigma2 (E2)**
 
 ```sh
-opkg install /tmp/enigma2-plugin-extensions-simplysportsbar_*_all.ipk
+opkg install /tmp/enigma2-plugin-extensions-simplysportsbar_1.4.0_all.ipk
 ```
 
 Then restart the GUI.
@@ -54,7 +57,7 @@ Then restart the GUI.
 **DreamOS (DMOS)**
 
 ```sh
-dpkg -i /tmp/enigma2-plugin-extensions-simplysportsbar_*_all.deb
+dpkg -i /tmp/enigma2-plugin-extensions-simplysportsbar_1.4.0_all.deb
 systemctl restart enigma2
 ```
 
@@ -104,6 +107,7 @@ Both systems use the same files:
 | `files.txt` | The plugin files, one per line. An update downloads exactly these. |
 | `installer.sh` | The one-line installer above. |
 | `plugin.py`, `ssb_*.py`, `__init__.py`, `plugin.png`, `plugin_wqhd.png`, `splash.jpg` | The plugin itself. `ssb_dream.py` is read on DreamOS only. |
+| `packages/` | The version as a package: `.ipk` for Enigma2, `.deb` for DreamOS. |
 
 To publish a new version:
 
@@ -113,8 +117,9 @@ To publish a new version:
 2. On GitHub, open the repository, choose **Add file > Upload files**, drop
    in every file from the `github` folder and commit them together. (If you
    upload in several steps, upload `version.txt` last.)
-3. Attach the `.ipk` (Enigma2) and the `.deb` (DreamOS) to a new release on
-   the **Releases** page.
+3. Put the new `.ipk` (Enigma2) and `.deb` (DreamOS) into the `packages`
+   folder in place of the old ones, and change the version in the links and
+   commands under *Or a package*.
 
 Receivers see the new version within a day (or at once with *Check for
 updates*). GitHub's raw-file cache can take a few minutes to catch up after
